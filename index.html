@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>귀신 잡기 · Bloody House</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nosifer&family=Noto+Sans+KR:wght@400;700;900&display=swap">
+<style>
+/* Layout: one-screen phone game. Header HUD, 3x3 graveyard, overlays for start / result */
+:root{
+  --night:#0B0808; --ground:#1A1110; --dirt:#2B1C17; --line:#3D2A26;
+  --bone:#EADFCF; --bone2:#C9BBA8; --ash:#9C8C7E;
+  --blood:#A50F16; --wound:#F04A4A; --tape:#F2C230; --ink:#141010;
+  --display:'Black Han Sans','Noto Sans KR',sans-serif;
+  --logo:'Nosifer','Black Han Sans',cursive;
+  --body:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:dark;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--bone);font-family:var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.app{position:relative;height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:10px max(14px,env(safe-area-inset-right,0px)) 14px max(14px,env(safe-area-inset-left,0px));
+ background:radial-gradient(ellipse 80% 40% at 50% 0%,rgba(150,10,20,.35),transparent 70%),radial-gradient(ellipse 90% 50% at 50% 110%,rgba(110,6,12,.4),transparent 70%)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo{font-family:var(--logo);font-size:20px;color:#D3121C;text-shadow:0 2px 0 #3A0508,0 0 16px rgba(211,18,28,.5);white-space:nowrap}
+.icon-btn{min-width:44px;min-height:44px;border:1px solid var(--line);background:#160E0D;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;gap:6px;padding:0 10px}
+.icon-btn svg{width:20px;height:20px}
+.hud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stat{background:#160E0D;border:1px solid var(--line);padding:8px 10px 6px;text-align:center}
+.stat small{display:block;font-size:11px;color:var(--ash);font-weight:700;letter-spacing:.08em}
+.stat b{display:block;font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat.time b{color:var(--tape)}
+.stat.time.hurry b{color:var(--wound);animation:pulse .5s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+.bar{height:6px;background:#241614;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blood),var(--wound));transform-origin:left}
+.sub{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:13px;color:var(--bone2);min-height:22px}
+.combo{font-weight:900;color:var(--tape)}
+.combo.hot{color:var(--wound);text-shadow:0 0 10px rgba(240,74,74,.6)}
+.lvl{font-weight:700}
+/* graveyard */
+.board{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;margin-top:10px;min-height:0}
+.board.shake{animation:shake .28s linear}
+.board.quake{animation:quake .45s linear}
+@keyframes shake{20%{transform:translate(-5px,2px)}40%{transform:translate(4px,-3px)}60%{transform:translate(-3px,3px)}80%{transform:translate(2px,-1px)}}
+@keyframes quake{10%{transform:translate(-12px,4px) rotate(-1deg)}30%{transform:translate(10px,-6px) rotate(1deg)}50%{transform:translate(-8px,6px)}70%{transform:translate(6px,-4px)}90%{transform:translate(-3px,2px)}}
+.hole{position:relative;border:0;padding:0;background:none;overflow:hidden;border-radius:10px;min-height:0;touch-action:manipulation}
+.hole::before{content:"";position:absolute;left:8%;right:8%;bottom:6%;height:30%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#000 40%,#1A0F0D 70%,var(--dirt) 100%);box-shadow:0 -2px 0 #3D2A26 inset}
+.stone{position:absolute;left:50%;top:4%;width:46%;height:42%;transform:translateX(-50%);background:linear-gradient(#3A3432,#252120);border-radius:40% 40% 6px 6px;border:2px solid #4A4240;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:12px;color:#8A807B;opacity:.85}
+.mob{position:absolute;left:50%;bottom:12%;width:72%;max-width:120px;aspect-ratio:1;transform:translate(-50%,110%);transition:transform .14s ease-out;z-index:2;pointer-events:none}
+.hole.up .mob{transform:translate(-50%,8%)}
+.hole.hit .mob{transition:transform .25s ease-in .12s;transform:translate(-50%,110%)}
+.mob svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(0,0,0,.7))}
+.x{display:none}
+.hole.hit .mob .x{display:inline}.hole.hit .mob .o{display:none}
+.dirt{position:absolute;left:4%;right:4%;bottom:0;height:22%;background:linear-gradient(#2B1C17,#1A110E);border-radius:40% 40% 8px 8px;z-index:3}
+.splat{position:absolute;left:50%;top:48%;width:90%;aspect-ratio:1;transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:4;pointer-events:none}
+.hole.hit .splat{animation:splat .6s ease-out forwards}
+@keyframes splat{0%{opacity:1;transform:translate(-50%,-50%) scale(.2)}10%{transform:translate(-50%,-50%) scale(1)}70%{opacity:.9}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.pop{position:absolute;left:50%;top:30%;transform:translateX(-50%);font-family:var(--display);font-size:28px;z-index:5;pointer-events:none;animation:rise .7s ease-out forwards;text-shadow:0 2px 0 #000}
+.pop.plus{color:var(--tape)}.pop.minus{color:var(--wound)}
+@keyframes rise{to{transform:translate(-50%,-46px);opacity:0}}
+.flash{position:fixed;inset:0;background:var(--blood);opacity:0;pointer-events:none;z-index:20}
+.flash.on{animation:fl .35s ease-out}
+@keyframes fl{0%{opacity:.55}100%{opacity:0}}
+/* overlays */
+.ov{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,4,4,.9)}
+.panel{width:100%;max-width:440px;background:#180F0E;border:2px solid var(--blood);padding:26px 22px 22px;box-shadow:0 0 50px rgba(150,10,20,.35);max-height:100%;overflow:auto}
+.panel h1{font-family:var(--display);font-weight:400;font-size:34px;line-height:1.2;margin:0 0 6px}
+.panel h1 em{font-style:normal;color:var(--wound)}
+.panel p{margin:0;font-size:15px;line-height:1.6;color:var(--bone2)}
+.cast{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0 14px}
+.cast div{text-align:center;font-size:12px;font-weight:700}
+.cast svg{width:100%;aspect-ratio:1;display:block}
+.cast .bad{color:var(--wound)}
+.rules{list-style:none;padding:0;margin:0 0 18px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--bone2)}
+.rules li{display:flex;gap:8px}
+.rules b{color:var(--bone);flex:none;min-width:74px}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;min-height:54px;border:0;border-radius:4px;font-weight:900;font-size:18px;text-decoration:none}
+.btn.pri{background:var(--blood);color:#fff}
+.btn.pri:active{background:#C0141C}
+.btn.sec{background:transparent;border:1px solid var(--line);color:var(--bone);margin-top:10px;font-size:16px;min-height:48px}
+.best{margin-top:12px;text-align:center;font-size:13px;color:var(--ash)}
+.count{font-family:var(--display);font-size:140px;color:var(--wound);text-shadow:0 0 40px rgba(240,74,74,.6)}
+.score-big{font-family:var(--display);font-size:72px;line-height:1;color:var(--bone);margin:8px 0 4px}
+.score-big small{font-size:24px;color:var(--bone2)}
+.newrec{display:inline-block;background:var(--tape);color:var(--ink);font-weight:900;font-size:13px;padding:2px 10px;margin-left:6px;vertical-align:middle;transform:rotate(-4deg)}
+.coupon{position:relative;margin:18px 0 6px;background:var(--tape);color:var(--ink);border:3px dashed var(--ink);padding:16px 18px 14px;transform:rotate(-1.5deg)}
+.coupon::before,.coupon::after{content:"";position:absolute;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:#180F0E}
+.coupon::before{left:-13px}.coupon::after{right:-13px}
+.coupon p{color:var(--ink);margin:0}
+.c-k{font-size:11px;font-weight:900;letter-spacing:.16em}
+.c-v{font-family:var(--display);font-size:36px;line-height:1.15;margin:2px 0}
+.c-d{font-size:13px;font-weight:700}
+.c-code{margin-top:8px!important;border-top:2px dashed var(--ink);padding-top:8px;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums}
+.coupon.none{background:#241614;color:var(--bone2);border-color:var(--line);transform:none}
+.coupon.none p{color:var(--bone2)}
+.tiers{display:flex;gap:6px;justify-content:center;margin:6px 0 16px;font-size:12px;color:var(--ash)}
+.tiers span{padding:2px 8px;border:1px solid var(--line)}
+.tiers span.got{border-color:var(--tape);color:var(--tape)}
+.note{font-size:12px!important;color:var(--ash)!important;margin-top:12px!important;text-align:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.board.shake,.board.quake{animation:none}.flash.on{animation:none}}
+@media (min-height:760px){.stat b{font-size:34px}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+ <div class="top">
+  <div class="logo" aria-label="Bloody House">Bloody House</div>
+  <button class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="소리 끄기"></button>
+ </div>
+ <div class="hud" role="status" aria-live="off">
+  <div class="stat"><small>점수</small><b id="score">0</b></div>
+  <div class="stat time" id="timeBox"><small>남은 시간</small><b id="time">30</b></div>
+  <div class="stat"><small>최고 기록</small><b id="best">0</b></div>
+ </div>
+ <div class="bar"><i id="bar"></i></div>
+ <div class="sub"><span class="lvl" id="lvl">1단계</span><span class="combo" id="combo"></span></div>
+ <div class="board" id="board" aria-label="무덤 9개"></div>
+
+ <div class="ov" id="startOv">
+  <div class="panel">
+   <h1>무덤에서 <em>튀어나오는</em><br>귀신을 잡아라</h1>
+   <p>30초 동안 귀신·좀비·처녀귀신을 터치해서 잡으세요. 20점부터 Bloody House 쿠폰이 나와요.</p>
+   <div class="cast" id="cast"></div>
+   <ul class="rules">
+    <li><b>잡으면</b><span>+1점</span></li>
+    <li><b>3연속 콤보</b><span>그때부터 한 번에 +2점</span></li>
+    <li><b>폭탄</b><span>누르면 −3점 (0점 아래로는 안 내려가요)</span></li>
+    <li><b>빈 무덤</b><span>누르면 콤보가 끊겨요</span></li>
+    <li><b>10초마다</b><span>더 빨리 나오고 더 빨리 숨어요</span></li>
+   </ul>
+   <button class="btn pri" id="startBtn">게임 시작</button>
+   <p class="best" id="startBest"></p>
+  </div>
+ </div>
+
+ <div class="ov" id="countOv" hidden><div class="count" id="countNum">3</div></div>
+
+ <div class="ov" id="endOv" hidden>
+  <div class="panel" id="endPanel"></div>
+ </div>
+</div>
+<div class="flash" id="flash"></div>
+
+<script>
+// ---------- settings ----------
+const HOME_URL='https://winnie060803-glitch.github.io/bloody-house/';
+const GAME_TIME=30;
+const LEVELS=[{show:1100,gap:760,max:1,name:'1단계'},{show:820,gap:560,max:2,name:'2단계 · 빨라짐'},{show:600,gap:420,max:3,name:'3단계 · 광란'}];
+const BOMB_RATE=0.17;
+const TIERS=[ // highest first
+ {min:40,title:'탐정의 사건 편지 1통 무료',desc:'최고 등급 · 명탐정',code:'BH-GHOST-40'},
+ {min:30,title:'사건 편지 3,000원 할인',desc:'2등급 · 강력반 형사',code:'BH-GHOST-30'},
+ {min:20,title:'사건 편지 2,000원 할인',desc:'3등급 · 수습 탐정',code:'BH-GHOST-20'}
+];
+
+// ---------- characters (inline SVG) ----------
+const EYES_X='<g class="x" stroke="#111" stroke-width="5" stroke-linecap="round"><path d="M33 40l10 10M43 40l-10 10M57 40l10 10M67 40l-10 10"/></g>';
+const MOBS={
+ ghost:{name:'귀신',svg:`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8C28 8 18 26 18 46v42l8-7 8 8 8-8 8 8 8-8 8 8 8-8 8 7V46C82 26 72 8 50 8Z" fill="#EDEAE4"/><path d="M50 8C28 8 18 26 18 46v42l8-7 8 8 8-8 8 8 8-8 8 8 8-8 8 7V46C82 26 72 8 50 8Z" fill="none" stroke="#B9C3D6" stroke-width="2" opacity=".6"/><g class="o"><ellipse cx="38" cy="44" rx="7" ry="10" fill="#111"/><ellipse cx="62" cy="44" rx="7" ry="10" fill="#111"/><ellipse cx="50" cy="66" rx="7" ry="9" fill="#111"/></g>${EYES_X}<path class="x" d="M40 66q10-6 20 0" stroke="#111" stroke-width="4" fill="none"/></svg>`},
+ zombie:{name:'좀비',svg:`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 40C22 18 36 10 50 10s28 8 28 30v26c0 14-12 24-28 24S22 80 22 66Z" fill="#7C9A62"/><path d="M26 30c8-12 20-16 32-12" stroke="#4E6B3B" stroke-width="5" fill="none"/><path d="M30 24l6 6M36 20l4 7M42 18l2 7" stroke="#2C2C2C" stroke-width="2"/><g class="o"><circle cx="38" cy="46" r="8" fill="#F2EAD0"/><circle cx="39" cy="47" r="3.5" fill="#8E0B12"/><circle cx="63" cy="44" r="6" fill="#F2EAD0"/><circle cx="62" cy="45" r="2.5" fill="#111"/></g>${EYES_X}<path d="M34 70h32v8H34Z" fill="#2B1410"/><path d="M38 70v6M44 70v8M50 70v6M56 70v8M62 70v6" stroke="#EAE0C4" stroke-width="2.5"/><path d="M68 28l-6 14" stroke="#8E0B12" stroke-width="2"/><path d="M64 31l4 2M63 35l4 2M62 39l4 2" stroke="#2C2C2C" stroke-width="1.5"/></svg>`},
+ maiden:{name:'처녀귀신',svg:`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6C28 6 16 24 16 46v46h68V46C84 24 72 6 50 6Z" fill="#0A0A0C"/><path d="M34 36c0-12 8-20 16-20s16 8 16 20v20c0 12-7 20-16 20s-16-8-16-20Z" fill="#E9E6E0"/><path d="M30 30c6-14 30-18 40 0v8c-6-10-12-14-20-14s-14 4-20 14Z" fill="#0A0A0C"/><path d="M36 34v40M64 34v40" stroke="#0A0A0C" stroke-width="7"/><g class="o"><ellipse cx="44" cy="46" rx="4" ry="2.6" fill="#B3141C"/><ellipse cx="56" cy="46" rx="4" ry="2.6" fill="#B3141C"/><path d="M45 50v10M55 50v8" stroke="#8E0B12" stroke-width="1.6"/></g><g class="x" stroke="#111" stroke-width="3.5" stroke-linecap="round"><path d="M40 42l7 7M47 42l-7 7M53 42l7 7M60 42l-7 7"/></g><path d="M46 62q4 3 8 0" stroke="#8E0B12" stroke-width="2.5" fill="none"/><path d="M50 66v10" stroke="#8E0B12" stroke-width="2"/></svg>`},
+ bomb:{name:'폭탄',svg:`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="48" cy="58" r="30" fill="#1B1B1F"/><circle cx="40" cy="48" r="8" fill="#4A4A55" opacity=".6"/><rect x="40" y="22" width="16" height="10" rx="2" fill="#3A3A40"/><path d="M48 22c2-10 10-14 20-10" stroke="#C9A86A" stroke-width="3" fill="none"/><g class="o"><path d="M70 6l3 6 6-3-3 6 6 3-6 2 2 6-5-4-4 5-1-6-6 1 4-5-4-4 6 0Z" fill="#F2C230"/></g><circle cx="40" cy="58" r="5" fill="#EADFCF"/><circle cx="56" cy="58" r="5" fill="#EADFCF"/><path d="M42 72h12" stroke="#EADFCF" stroke-width="3"/><path d="M44 70v5M48 70v5M52 70v5" stroke="#1B1B1F" stroke-width="1.5"/></svg>`}
+};
+const SPLAT='<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="#A50F16"><path d="M50 30l4 10 10-8-4 12 14-2-11 9 13 6-14 1 7 12-12-6-1 14-6-12-8 10 1-13-13 4 9-10-13-5 13-3-8-11 12 5Z"/><circle cx="80" cy="22" r="3"/><circle cx="18" cy="76" r="3.5"/><circle cx="86" cy="70" r="2.2"/><circle cx="16" cy="28" r="2.4"/><path d="M76 36l12-6-9 9Z"/><path d="M24 62l-12 8 9-9Z"/></g></svg>';
+
+// ---------- state ----------
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(_){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(_){}}};
+let best=+store.get('bh-ghost-best',0)||0;
+let soundOn=store.get('bh-ghost-sound','on')!=='off';
+const S={playing:false,score:0,combo:0,t0:0,left:GAME_TIME,holes:[],nextSpawn:0,hits:0,bombs:0};
+
+// ---------- board ----------
+const board=$('board');
+const STONES=['R.I.P','1888','???','R.I.P','221B','†','R.I.P','1926','†'];
+for(let i=0;i<9;i++){
+ const h=document.createElement('button');h.className='hole';h.type='button';h.setAttribute('aria-label',`무덤 ${i+1}`);
+ h.innerHTML=`<span class="stone" aria-hidden="true">${STONES[i]}</span><span class="mob"></span><span class="dirt" aria-hidden="true"></span><span class="splat">${SPLAT}</span>`;
+ board.appendChild(h);
+ S.holes.push({el:h,mob:h.querySelector('.mob'),kind:null,until:0,timer:null});
+ h.addEventListener('pointerdown',e=>{e.preventDefault();whack(i)});
+ h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();whack(i)}});
+}
+$('cast').innerHTML=['ghost','zombie','maiden','bomb'].map(k=>`<div class="${k==='bomb'?'bad':''}">${MOBS[k].svg}${MOBS[k].name}${k==='bomb'?' −3':' +1'}</div>`).join('');
+
+// ---------- sound (synthesized, no files) ----------
+let ac=null;
+function audio(){if(!soundOn)return null;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(_){return null}}
+function tone(f,dur,type='sine',vol=.25,slide=0,delay=0){const a=audio();if(!a)return;const t=a.currentTime+delay;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+slide),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.02)}
+function noise(dur,vol=.3,lp=1200,delay=0){const a=audio();if(!a)return;const t=a.currentTime+delay;const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);const s=a.createBufferSource();s.buffer=buf;const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;const g=a.createGain();g.gain.value=vol;s.connect(f).connect(g).connect(a.destination);s.start(t)}
+const SFX={
+ hit(c){noise(.12,.35,1800);tone(c>=3?180:140,.18,'sine',.35,-90);if(c>=3)tone(660,.09,'square',.06,0,.02)},
+ bomb(){noise(.6,.6,500);tone(70,.6,'sine',.5,-40);tone(40,.8,'triangle',.3,0,.05)},
+ miss(){tone(110,.07,'triangle',.12)},
+ tick(){tone(880,.05,'square',.05)},
+ go(){tone(220,.12,'sawtooth',.12);tone(330,.18,'sawtooth',.1,0,.12)},
+ end(){[392,370,330,262].forEach((f,i)=>tone(f,.35,'sawtooth',.09,0,i*.18))}
+};
+function vibrate(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}}
+function syncSound(){const b=$('soundBtn');b.setAttribute('aria-pressed',soundOn?'true':'false');b.setAttribute('aria-label',soundOn?'소리 끄기':'소리 켜기');
+ b.innerHTML=(soundOn?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>')+(soundOn?'소리 켬':'소리 끔')}
+$('soundBtn').addEventListener('click',()=>{soundOn=!soundOn;store.set('bh-ghost-sound',soundOn?'on':'off');syncSound();if(soundOn)SFX.tick()});
+
+// ---------- HUD ----------
+function hud(){
+ $('score').textContent=S.score;$('best').textContent=best;
+ const sec=Math.ceil(S.left);$('time').textContent=Math.max(0,sec);
+ $('timeBox').classList.toggle('hurry',S.playing&&S.left<=5);
+ $('bar').style.transform=`scaleX(${Math.max(0,S.left/GAME_TIME)})`;
+ const c=$('combo');c.textContent=S.combo>=2?`${S.combo}연속${S.combo>=3?' · 한 번에 +2':''}`:'';c.classList.toggle('hot',S.combo>=3);
+ $('lvl').textContent=S.playing?level().name:'';
+}
+function level(){const el=GAME_TIME-S.left;return LEVELS[Math.max(0,Math.min(2,Math.floor(el/10)))]}
+function shake(cls){board.classList.remove('shake','quake');void board.offsetWidth;board.classList.add(cls)}
+function pop(i,text,cls){const p=document.createElement('span');p.className='pop '+cls;p.textContent=text;S.holes[i].el.appendChild(p);setTimeout(()=>p.remove(),700)}
+
+// ---------- spawning ----------
+function hide(h){h.el.classList.remove('up','hit');h.kind=null;clearTimeout(h.timer)}
+function spawn(now){
+ const L=level();
+ const up=S.holes.filter(h=>h.kind).length;if(up>=L.max)return;
+ const free=S.holes.filter(h=>!h.kind);if(!free.length)return;
+ const h=free[Math.floor(Math.random()*free.length)];
+ const kinds=['ghost','zombie','maiden'];
+ h.kind=Math.random()<BOMB_RATE?'bomb':kinds[Math.floor(Math.random()*3)];
+ h.mob.innerHTML=MOBS[h.kind].svg;h.el.classList.remove('hit');void h.el.offsetWidth;h.el.classList.add('up');
+ h.el.setAttribute('aria-label',`${MOBS[h.kind].name} 나타남`);
+ const life=L.show*(0.85+Math.random()*0.3);
+ h.timer=setTimeout(()=>{if(h.kind&&!h.el.classList.contains('hit')){hide(h);h.el.setAttribute('aria-label','빈 무덤')}},life);
+}
+function whack(i){
+ if(!S.playing)return;
+ const h=S.holes[i];
+ if(!h.kind||h.el.classList.contains('hit')){S.combo=0;SFX.miss();hud();return}
+ h.el.classList.add('hit');clearTimeout(h.timer);
+ if(h.kind==='bomb'){S.score=Math.max(0,S.score-3);S.combo=0;S.bombs++;pop(i,'−3','minus');SFX.bomb();shake('quake');vibrate([60,40,90]);const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+ else{S.combo++;S.hits++;const pts=S.combo>=3?2:1;S.score+=pts;pop(i,'+'+pts,'plus');SFX.hit(S.combo);shake('shake');vibrate(25)}
+ const kind=h.kind;h.kind='dying';
+ setTimeout(()=>{if(h.kind==='dying'){hide(h);h.el.setAttribute('aria-label','빈 무덤')}},420);
+ hud();
+}
+
+// ---------- game loop ----------
+let raf=0,lastTick=99;
+function loop(now){
+ if(!S.playing)return;
+ S.left=Math.min(GAME_TIME,Math.max(0,GAME_TIME-(now-S.t0)/1000));
+ if(now>=S.nextSpawn){spawn(now);const L=level();S.nextSpawn=now+L.gap*(0.75+Math.random()*0.5)}
+ const sec=Math.ceil(S.left);if(sec<=5&&sec!==lastTick&&sec>0){lastTick=sec;SFX.tick()}
+ hud();
+ if(S.left<=0){finish();return}
+ raf=requestAnimationFrame(loop);
+}
+function start(){
+ audio();
+ $('startOv').hidden=true;$('endOv').hidden=true;$('countOv').hidden=false;
+ S.score=0;S.combo=0;S.hits=0;S.bombs=0;S.left=GAME_TIME;S.holes.forEach(hide);hud();
+ let n=3;$('countNum').textContent=n;SFX.tick();
+ const iv=setInterval(()=>{n--;if(n>0){$('countNum').textContent=n;SFX.tick()}else{clearInterval(iv);$('countOv').hidden=true;SFX.go();
+  S.playing=true;S.t0=performance.now();S.nextSpawn=S.t0+300;lastTick=99;raf=requestAnimationFrame(loop)}},650);
+}
+function finish(){
+ S.playing=false;cancelAnimationFrame(raf);S.holes.forEach(hide);S.combo=0;hud();SFX.end();
+ const rec=S.score>best&&S.score>0;if(rec){best=S.score;store.set('bh-ghost-best',best)}
+ hud();
+ const tier=TIERS.find(t=>S.score>=t.min);
+ $('endPanel').innerHTML=`
+  <p style="font-weight:900;letter-spacing:.12em;font-size:12px;color:var(--wound)">GAME OVER</p>
+  <div class="score-big">${S.score}<small>점</small>${rec?'<span class="newrec">최고 기록!</span>':''}</div>
+  <p>귀신 ${S.hits}마리 처치 · 폭탄 ${S.bombs}번 · 최고 기록 ${best}점</p>
+  ${tier?`<div class="coupon"><p class="c-k">BLOODY HOUSE COUPON · ${tier.desc}</p><p class="c-v">${tier.title}</p><p class="c-d">(수업용 가상 쿠폰)</p><p class="c-code">쿠폰 코드 ${tier.code}</p></div>`
+        :`<div class="coupon none"><p class="c-k">쿠폰은 20점부터</p><p class="c-v" style="font-size:26px">${20-S.score}점만 더!</p><p class="c-d">한 판 더 하면 받을 수 있어요.</p></div>`}
+  <div class="tiers">${[20,30,40].map(m=>`<span class="${S.score>=m?'got':''}">${m}점</span>`).join('')}</div>
+  <button class="btn pri" id="againBtn">다시 하기</button>
+  <a class="btn sec" href="${HOME_URL}" target="_blank" rel="noopener">Bloody House 홈페이지 가기</a>
+  <p class="note">쿠폰은 수업용 가상 쿠폰이라 실제로 쓸 수 없어요.</p>`;
+ $('endOv').hidden=false;$('againBtn').addEventListener('click',start);$('againBtn').focus();
+}
+$('startBtn').addEventListener('click',start);
+$('startBest').textContent=best?`이 휴대폰 최고 기록 ${best}점`:'';
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.playing){S.t0-=1e9}});
+syncSound();hud();
+</script>
+</body>
+</html>
